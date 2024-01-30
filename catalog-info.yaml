@@ -1,0 +1,12 @@
+# See https://backstage.io/docs/features/software-catalog/descriptor-format/
+
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ansible-mesos
+  annotations:
+    github.com/project-slug: tendrilinc/ansible-mesos
+spec:
+  owner: group:tendrilinc/SRE
+  type: infrastructure
+  lifecycle: production
