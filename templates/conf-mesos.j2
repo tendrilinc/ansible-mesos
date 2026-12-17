@@ -6,7 +6,7 @@ CLUSTER="{{mesos_cluster_name}}"
 IP={{mesos_ip}}
 LOGS={{mesos_log_location}}
 ULIMIT="{{mesos_ulimit}}"
-ZK="{{ mesos_zookeeper_masters }}"
+ZK="file://{{ mesos_zookeeper_url_file }}"
 
 # mesos env variables
 # see http://mesos.apache.org/documentation/latest/configuration/
