@@ -29,6 +29,8 @@ Combined with [Ansible groups](http://docs.ansible.com/intro_inventory.html#host
 
 * `mesos_hostname` is used to identify hosts in the Mesos cluster. It defaults to `{{ ansible_hostname }}`, which is the short hostname of the server. If you have multiple hosts with the same short hostname, you may want to set this to `{{ ansible_fqdn }}` or `{{ ansible_default_ipv4.address }}` to ensure the Mesos hostname is unique.
 
+* `mesosphere_apt_key_fingerprint` (Debian/Ubuntu) is the full fingerprint of the Mesosphere apt signing key. The key is downloaded over HTTPS into `mesosphere_apt_keyring`, and the play fails before the repository is added unless that keyring holds exactly this key. With apt 1.1 or later (Debian 9+, Ubuntu 16.04+) the key is trusted for the Mesosphere repository only (`signed-by`), and a copy previously imported into apt's global keyring is removed. Older apt has no `signed-by`, so there the verified key is linked into `/etc/apt/trusted.gpg.d/` and trusted for every apt source.
+
 ### Docker Support
 
 Docker is only required on slave nodes and is not installed by default. To use docker with Mesos ensure that docker is installed on slave nodes. You can then set ```mesos_containerizers: "docker,mesos"``` for slave nodes.

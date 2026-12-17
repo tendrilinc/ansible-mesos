@@ -5,6 +5,9 @@ mesos_version: "0.25.0"
 # Debian
 mesos_package_version: "0.2.70"
 mesosphere_apt_url: "http://repos.mesosphere.com/{{ ansible_distribution | lower }}"
+# Full fingerprint of the Mesosphere archive signing key; the play fails unless the downloaded key matches it
+mesosphere_apt_key_fingerprint: "81026D0004C44CF7EF55ADF8DF7D54CBE56151BF"
+mesosphere_apt_keyring: "/usr/share/keyrings/mesosphere-archive-keyring.gpg"
 
 # RedHat: EPEL and Mesosphere yum repositories URL
 epel_repo: "https://dl.fedoraproject.org/pub/epel/{{ os_version_major }}/{{ ansible_architecture }}/{{ epel_releases[os_version_major] }}"
