@@ -29,6 +29,41 @@
     - Restart mesos-master
     - Restart mesos-slave
 
+- name: Mesos master credentials file
+  copy:
+    content: "{{ {'credentials': mesos_framework_credentials + [mesos_slave_credential]} | to_json }}"
+    dest: "{{ mesos_credentials_file }}"
+    owner: "{{ mesos_owner }}"
+    group: "{{ mesos_group }}"
+    mode: "0400"
+  no_log: true
+  when: not mesos_allow_unauthenticated|bool and (mesos_install_mode == "master" or mesos_install_mode == "master-slave")
+  notify:
+    - Restart mesos-master
+
+- name: Mesos master ACLs file
+  template:
+    src: mesos-acls.j2
+    dest: "{{ mesos_acls_file }}"
+    owner: "{{ mesos_owner }}"
+    group: "{{ mesos_group }}"
+    mode: "0400"
+  when: not mesos_allow_unauthenticated|bool and (mesos_install_mode == "master" or mesos_install_mode == "master-slave")
+  notify:
+    - Restart mesos-master
+
+- name: Mesos slave credential file
+  copy:
+    content: "{{ mesos_slave_credential | to_json }}"
+    dest: "{{ mesos_slave_credential_file }}"
+    owner: "{{ mesos_owner }}"
+    group: "{{ mesos_group }}"
+    mode: "0400"
+  no_log: true
+  when: not mesos_allow_unauthenticated|bool and (mesos_install_mode == "slave" or mesos_install_mode == "master-slave")
+  notify:
+    - Restart mesos-slave
+
 - name: Mesos default config file
   template: src=conf-mesos.j2 dest=/etc/default/mesos
   notify:
