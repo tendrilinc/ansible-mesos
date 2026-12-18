@@ -1,9 +1,55 @@
 ---
-- name: Add apt-key
-  apt_key: id=DF7D54CBE56151BF keyserver=keyserver.ubuntu.com state=present
+- name: Download the Mesosphere apt signing key
+  get_url: url="https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x{{ mesosphere_apt_key_fingerprint }}" dest="{{ mesosphere_apt_keyring }}.asc" mode=0644
+  when: not ansible_check_mode
+
+- name: Convert the Mesosphere apt signing key to a keyring
+  shell: umask 022; gpg --batch --dearmor < "{{ mesosphere_apt_keyring }}.asc" > "{{ mesosphere_apt_keyring }}" creates="{{ mesosphere_apt_keyring }}"
+
+- name: Read the fingerprints of the keys in the Mesosphere keyring
+  shell: >
+    gpg --batch --no-default-keyring --keyring "{{ mesosphere_apt_keyring }}" --with-colons --fingerprint
+    | awk -F: '$1 == "pub" {p = 1; next} p && $1 == "fpr" {print $10} {p = 0}'
+  register: mesosphere_apt_key_fprs
+  changed_when: false
+  check_mode: no
+
+- name: Fail unless the Mesosphere keyring holds only the pinned key
+  fail: msg="{{ mesosphere_apt_keyring }} does not hold exactly the key {{ mesosphere_apt_key_fingerprint }} (found '{{ mesosphere_apt_key_fprs.stdout }}'). Remove {{ mesosphere_apt_keyring }} and {{ mesosphere_apt_keyring }}.asc and retry."
+  when: mesosphere_apt_key_fprs.stdout != mesosphere_apt_key_fingerprint
+
+- name: Check whether apt supports per-repository keyrings (signed-by)
+  shell: dpkg --compare-versions "$(dpkg -s apt | awk '/^Version:/ {print $2}')" ge 1.1
+  register: mesosphere_apt_signed_by
+  changed_when: false
+  failed_when: false
+  check_mode: no
+
+# apt >= 1.1: trust the key for the Mesosphere repository only
+- name: Remove the Mesosphere key link from apt's global keyring directory
+  file: path=/etc/apt/trusted.gpg.d/mesosphere-archive-keyring.gpg state=absent
+  when: mesosphere_apt_signed_by.rc == 0
+
+- name: Remove the Mesosphere key from apt's global keyring
+  apt_key: id={{ mesosphere_apt_key_fingerprint }} state=absent
+  when: mesosphere_apt_signed_by.rc == 0
+
+- name: Remove the Mesosphere repo entry that relies on the global keyring
+  apt_repository: repo='deb {{ mesosphere_apt_url }} {{ansible_distribution_release|lower}} main' state=absent
+  when: mesosphere_apt_signed_by.rc == 0
+
+- name: Add mesosphere repo
+  apt_repository: repo='deb [signed-by={{ mesosphere_apt_keyring }}] {{ mesosphere_apt_url }} {{ansible_distribution_release|lower}} main' state=present
+  when: mesosphere_apt_signed_by.rc == 0
+
+# apt < 1.1 has no signed-by: the verified key has to be trusted globally
+- name: Add the verified Mesosphere key to apt's global keyring
+  file: src={{ mesosphere_apt_keyring }} dest=/etc/apt/trusted.gpg.d/mesosphere-archive-keyring.gpg state=link
+  when: mesosphere_apt_signed_by.rc != 0
 
 - name: Add mesosphere repo
   apt_repository: repo='deb {{ mesosphere_apt_url }} {{ansible_distribution_release|lower}} main' state=present
+  when: mesosphere_apt_signed_by.rc != 0
 
 - name: Install Debian OS packages
   apt: pkg={{item}} state=present update_cache=yes

@@ -17,6 +17,18 @@
   file: state=absent path=/etc/mesos-slave/
 
 # == Configure and recreate
+- name: Mesos ZooKeeper URL file
+  copy:
+    content: "{{ mesos_zookeeper_url }}"
+    dest: "{{ mesos_zookeeper_url_file }}"
+    owner: "{{ mesos_owner }}"
+    group: "{{ mesos_group }}"
+    mode: "0400"
+  no_log: true
+  notify:
+    - Restart mesos-master
+    - Restart mesos-slave
+
 - name: Mesos default config file
   template: src=conf-mesos.j2 dest=/etc/default/mesos
   notify:

@@ -2,6 +2,10 @@
 # Here we are using the debian package if debian
 - include_vars: "{{ ansible_os_family }}.yml"
 
+- name: Require ZooKeeper credentials for Mesos
+  fail: msg="Set mesos_zookeeper_credentials (user:password, e.g. from Ansible Vault) so Mesos does not create world-writable znodes in ZooKeeper, or set mesos_zookeeper_allow_unauthenticated to true to accept that risk."
+  when: not mesos_zookeeper_allow_unauthenticated|bool and '@' not in mesos_zookeeper_url
+
 - include: common.yml
 
 # Here we are using the debian package if debian

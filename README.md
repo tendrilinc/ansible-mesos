@@ -24,10 +24,28 @@ Combined with [Ansible groups](http://docs.ansible.com/intro_inventory.html#host
   ```
 
   which produces ```zookeeper1:2181,zookeeper2:2181,zookeeper3:2181```. This gets merged into the mesos_zookeeper_masters uri.
+
+* `mesos_zookeeper_credentials` (required) is the ZooKeeper digest credential, `user:password`, that masters and agents use. Keep it in Ansible Vault; the password must not contain `@` or `/`. With it, Mesos creates its znodes readable by everyone but writable only by that identity, so an unauthenticated ZooKeeper client cannot change leader election. The full URL is written only to `mesos_zookeeper_url_file` (default `/etc/mesos-zk`, mode 0400, owned by `mesos_owner`), and Mesos reads it through `--zk=file://...` / `MESOS_MASTER=file://...`, so the credential is not in world-readable config files, unit files or process arguments. The play fails if no credential is set, unless you set `mesos_zookeeper_allow_unauthenticated: true` to accept world-writable znodes; existing playbooks must add one of the two when upgrading. Agents get the same credential on purpose: Mesos agents create `/mesos` if it does not exist yet, and without the credential an agent that starts before the masters would create it with an open ACL. Root on any Mesos host can therefore change leader election; treat agent hosts as trusted for ZooKeeper.
+
+  **Existing clusters:** znodes created before credentials were set keep their open ACL. After the role has restarted all masters with credentials, lock the persistent znodes once with ZooKeeper's `zkCli.sh` (adjust the path if you changed `mesos_zookeeper_masters`):
+
+  ```
+  addauth digest <user>:<password>
+  setAcl /mesos world:anyone:r,auth::cdrwa
+  setAcl /mesos/log_replicas world:anyone:r,auth::cdrwa
+  ```
+
+  Then check with `getAcl /mesos` that only `world:anyone` read access remains besides the digest identity.
  
 * `mesos_quorum` specifies the size of the quorum for leader election. If you are running a cluster with multiple masters, you will want to set this value to `n/2 + 1`, where `n` is the number of Mesos masters in the cluster. Defaults to 1.
 
 * `mesos_hostname` is used to identify hosts in the Mesos cluster. It defaults to `{{ ansible_hostname }}`, which is the short hostname of the server. If you have multiple hosts with the same short hostname, you may want to set this to `{{ ansible_fqdn }}` or `{{ ansible_default_ipv4.address }}` to ensure the Mesos hostname is unique.
+
+* `mesosphere_apt_key_fingerprint` (Debian/Ubuntu) is the full fingerprint of the Mesosphere apt signing key. The key is downloaded over HTTPS into `mesosphere_apt_keyring`, and the play fails before the repository is added unless that keyring holds exactly this key. With apt 1.1 or later (Debian 9+, Ubuntu 16.04+) the key is trusted for the Mesosphere repository only (`signed-by`), and a copy previously imported into apt's global keyring is removed. Older apt has no `signed-by`, so there the verified key is linked into `/etc/apt/trusted.gpg.d/` and trusted for every apt source.
+
+  Known limitations:
+  - The key is fetched from `https://keyserver.ubuntu.com` with certificate validation. Targets whose Python lacks SNI (older than 2.7.9, e.g. Ubuntu 12.04/14.04) cannot validate that certificate, so the play fails there.
+  - With apt 1.1 or later, any other source entry for the same Mesosphere repository (e.g. added by another role) must use the same `signed-by` keyring, or `apt-get update` fails with "Conflicting values set for option Signed-By".
 
 ### Docker Support
 

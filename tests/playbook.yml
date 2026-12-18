@@ -8,7 +8,7 @@
   sudo: yes
   
   roles:
-    - {role: ../../, mesos_install_mode: "master-slave"}
+    - {role: ../../, mesos_install_mode: "master-slave", mesos_zookeeper_credentials: "mesos:ci-test-only"}
 
 - include: main.yml
 

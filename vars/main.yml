@@ -1,2 +1,5 @@
 ---
 mesos_playbook_version: "0.3.9"
+
+# ZooKeeper URL including credentials; it is only ever written to mesos_zookeeper_url_file
+mesos_zookeeper_url: "{{ ('zk://' ~ mesos_zookeeper_credentials ~ '@' ~ (mesos_zookeeper_masters | regex_replace('^zk://([^@/]*@)?', ''))) if mesos_zookeeper_credentials else mesos_zookeeper_masters }}"

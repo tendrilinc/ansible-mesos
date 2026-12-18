@@ -5,6 +5,9 @@ mesos_version: "0.25.0"
 # Debian
 mesos_package_version: "0.2.70"
 mesosphere_apt_url: "http://repos.mesosphere.com/{{ ansible_distribution | lower }}"
+# Full fingerprint of the Mesosphere archive signing key; the play fails unless the downloaded key matches it
+mesosphere_apt_key_fingerprint: "81026D0004C44CF7EF55ADF8DF7D54CBE56151BF"
+mesosphere_apt_keyring: "/usr/share/keyrings/mesosphere-archive-keyring.gpg"
 
 # RedHat: EPEL and Mesosphere yum repositories URL
 epel_repo: "https://dl.fedoraproject.org/pub/epel/{{ os_version_major }}/{{ ansible_architecture }}/{{ epel_releases[os_version_major] }}"
@@ -23,6 +26,13 @@ mesos_quorum: "1"
 zookeeper_client_port: "2181"
 zookeeper_hostnames: "{{ mesos_hostname }}:{{ zookeeper_client_port }}"
 mesos_zookeeper_masters: "zk://{{ zookeeper_hostnames }}/mesos"
+# ZooKeeper digest credentials ("user:password") for Mesos masters and agents; keep them in Ansible Vault.
+# With credentials Mesos creates its znodes readable by everyone but writable only by this identity.
+mesos_zookeeper_credentials: ""
+# Set to true only to knowingly run with world-writable /mesos znodes (no ZooKeeper credentials)
+mesos_zookeeper_allow_unauthenticated: false
+# Owner-only file holding the full ZooKeeper URL; Mesos reads it through a file:// flag value
+mesos_zookeeper_url_file: "/etc/mesos-zk"
 mesos_owner: root
 mesos_group: root
 
