@@ -5,3 +5,6 @@ export MESOS_CONTAINERIZERS="{{ mesos_containerizers }}"
 export MESOS_EXECUTOR_REGISTRATION_TIMEOUT="{{ mesos_executor_timeout }}"
 export MESOS_PORT="{{ mesos_slave_port }}"
 export MESOS_WORK_DIR="{{ mesos_work_dir }}"
+{% if not mesos_allow_unauthenticated|bool %}
+export MESOS_CREDENTIAL="{{ mesos_slave_credential_file }}"
+{% endif %}
