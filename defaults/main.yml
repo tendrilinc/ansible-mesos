@@ -12,6 +12,9 @@ mesosphere_apt_keyring: "/usr/share/keyrings/mesosphere-archive-keyring.gpg"
 # RedHat: EPEL and Mesosphere yum repositories URL
 epel_repo: "https://dl.fedoraproject.org/pub/epel/{{ os_version_major }}/{{ ansible_architecture }}/{{ epel_releases[os_version_major] }}"
 mesosphere_yum_repo: "https://repos.mesosphere.com/el/{{ os_version_major }}/noarch/RPMS/{{ mesosphere_releases[os_version_major] }}"
+# Full fingerprints of the keys that must sign the repository RPMs above; the play fails before installing them unless the downloaded keys match
+mesosphere_yum_key_fingerprint: "81026D0004C44CF7EF55ADF8DF7D54CBE56151BF"
+epel_key_fingerprint: "{{ epel_key_fingerprints[os_version_major] }}"
 
 # conf file settings
 mesos_cluster_name: "mesos_cluster"
