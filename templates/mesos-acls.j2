@@ -1,0 +1,13 @@
+{% if mesos_acls %}
+{{ mesos_acls if mesos_acls is string else mesos_acls | to_json }}
+{% else %}
+{
+  "permissive": false,
+  "register_frameworks": [
+    {"principals": {"values": {{ mesos_framework_credentials | map(attribute='principal') | list | to_json }}}, "roles": {"type": "ANY"}}
+  ],
+  "run_tasks": [
+    {"principals": {"values": {{ mesos_framework_credentials | map(attribute='principal') | list | to_json }}}, "users": {"values": {{ mesos_run_as_users | to_json }}}}
+  ]
+}
+{% endif %}
