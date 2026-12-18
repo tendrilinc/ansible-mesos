@@ -6,6 +6,10 @@
   fail: msg="Set mesos_zookeeper_credentials (user:password, e.g. from Ansible Vault) so Mesos does not create world-writable znodes in ZooKeeper, or set mesos_zookeeper_allow_unauthenticated to true to accept that risk."
   when: not mesos_zookeeper_allow_unauthenticated|bool and '@' not in mesos_zookeeper_url
 
+- name: Require Mesos authentication credentials
+  fail: msg="Set mesos_slave_credential ({principal, secret}) and, for masters, mesos_framework_credentials (e.g. from Ansible Vault) so masters accept only authenticated agents and frameworks, or set mesos_allow_unauthenticated to true to accept that anyone who can reach Mesos can run tasks as root on the agents."
+  when: not mesos_allow_unauthenticated|bool and (not mesos_slave_credential.principal|default('') or not mesos_slave_credential.secret|default('') or (mesos_install_mode != "slave" and (not mesos_framework_credentials or mesos_framework_credentials | selectattr('principal', 'defined') | selectattr('principal') | selectattr('secret', 'defined') | selectattr('secret') | list | length != mesos_framework_credentials | length)))
+
 - include: common.yml
 
 # Here we are using the debian package if debian

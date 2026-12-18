@@ -3,3 +3,9 @@
 export MESOS_QUORUM="{{ mesos_quorum }}"
 export MESOS_WORK_DIR="{{ mesos_work_dir }}"
 export MESOS_PORT="{{ mesos_master_port }}"
+{% if not mesos_allow_unauthenticated|bool %}
+export MESOS_AUTHENTICATE="true"
+export MESOS_AUTHENTICATE_SLAVES="true"
+export MESOS_CREDENTIALS="{{ mesos_credentials_file }}"
+export MESOS_ACLS="{{ mesos_acls_file }}"
+{% endif %}
