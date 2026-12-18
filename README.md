@@ -47,6 +47,8 @@ Combined with [Ansible groups](http://docs.ansible.com/intro_inventory.html#host
   - The key is fetched from `https://keyserver.ubuntu.com` with certificate validation. Targets whose Python lacks SNI (older than 2.7.9, e.g. Ubuntu 12.04/14.04) cannot validate that certificate, so the play fails there.
   - With apt 1.1 or later, any other source entry for the same Mesosphere repository (e.g. added by another role) must use the same `signed-by` keyring, or `apt-get update` fails with "Conflicting values set for option Signed-By".
 
+* `mesosphere_yum_key_fingerprint` and `epel_key_fingerprint` (RedHat/CentOS) are the full fingerprints of the Mesosphere and EPEL signing keys (the EPEL one is picked per OS version from `epel_key_fingerprints` in `vars/RedHat.yml`). The keys are downloaded from `https://keyserver.ubuntu.com` and the repository RPMs from `mesosphere_yum_repo` and `epel_repo` into `/var/cache/ansible-mesos`. The play fails before an RPM is installed unless its key file holds exactly the pinned key and the RPM is signed by that key. On every run it then fails before any package is installed unless every repository the RPMs enabled has `gpgcheck=1` and a `gpgkey` that names only local files holding exactly the pinned key. The verified keys are imported into the rpm database, so `mesos` and the other packages from these repositories are checked against them. The keyserver's SNI limitation above applies here too (e.g. CentOS 6).
+
 ### Docker Support
 
 Docker is only required on slave nodes and is not installed by default. To use docker with Mesos ensure that docker is installed on slave nodes. You can then set ```mesos_containerizers: "docker,mesos"``` for slave nodes.

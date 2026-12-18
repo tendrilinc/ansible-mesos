@@ -1,9 +1,79 @@
 ---
-- name: Add mesosphere repo
-  yum: name={{ mesosphere_yum_repo }} state=present
+# Nothing from the Mesosphere or EPEL repository RPMs is installed or trusted until their signing keys
+# match the pinned fingerprints and each RPM is shown to be signed by its key.
+- name: Create a root-only directory for the repository keys and RPMs
+  file: path={{ yum_repo_rpm_dir }} state=directory owner=root group=root mode=0700
 
-- name: Downloading and enable the EPEL repository definitions.
-  yum: name={{ epel_repo }} state=present
+- name: Download the Mesosphere and EPEL signing keys
+  get_url: url="https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x{{ item.fingerprint }}" dest="{{ yum_repo_rpm_dir }}/{{ item.fingerprint }}.asc" mode=0600
+  with_items: "{{ yum_repo_rpms }}"
+  when: not ansible_check_mode
+
+- name: Read the fingerprints of the keys in the downloaded key files
+  shell: >
+    gpg --batch --with-colons --fixed-list-mode --with-fingerprint "{{ yum_repo_rpm_dir }}/{{ item.fingerprint }}.asc"
+    | awk -F: '$1 == "pub" {p = 1; next} p && $1 == "fpr" {print $10} {p = 0}'
+  with_items: "{{ yum_repo_rpms }}"
+  register: yum_repo_key_fprs
+  changed_when: false
+  check_mode: no
+
+- name: Fail unless each key file holds only its pinned key
+  fail: msg="{{ yum_repo_rpm_dir }}/{{ item.item.fingerprint }}.asc does not hold exactly the key {{ item.item.fingerprint }} (found '{{ item.stdout }}'). Remove it and retry."
+  when: item.stdout != item.item.fingerprint
+  with_items: "{{ yum_repo_key_fprs.results }}"
+
+- name: Import the verified Mesosphere and EPEL keys into the rpm database
+  rpm_key: key={{ yum_repo_rpm_dir }}/{{ item.fingerprint }}.asc state=present
+  with_items: "{{ yum_repo_rpms }}"
+
+- name: Download the Mesosphere and EPEL repository RPMs
+  get_url: url={{ item.url }} dest={{ yum_repo_rpm_dir }}/{{ item.url | basename }} mode=0600
+  with_items: "{{ yum_repo_rpms }}"
+  when: not ansible_check_mode
+
+- name: Fail unless each repository RPM is signed by its pinned key
+  shell: |
+    rpm="{{ yum_repo_rpm_dir }}/{{ item.url | basename }}"
+    db=$(mktemp -d) || exit 1
+    trap 'rm -rf "$db"' EXIT
+    # A scratch rpm database holding only the pinned key, so no other trusted key can vouch for the RPM
+    rpm --dbpath "$db" --initdb && rpm --dbpath "$db" --import "{{ yum_repo_rpm_dir }}/{{ item.fingerprint }}.asc" || exit 1
+    rpm --dbpath "$db" -Kv "$rpm" | awk -v id="key ID {{ item.fingerprint[-8:] | lower }}:" 'NR > 1 && !/: OK/ {bad = 1} /Signature/ {n++; if (!index($0, id)) bad = 1} END {exit bad || !n}' \
+      || { echo "$rpm is not signed by the pinned key {{ item.fingerprint }}; remove it and retry" >&2; exit 1; }
+  with_items: "{{ yum_repo_rpms }}"
+  changed_when: false
+  check_mode: no
+
+- name: Install the verified Mesosphere and EPEL repository RPMs
+  yum: name={{ yum_repo_rpm_dir }}/{{ item.url | basename }} state=present
+  with_items: "{{ yum_repo_rpms }}"
+
+# Checked on every run before any package is installed from these repositories
+- name: Fail unless every repository the RPMs added checks signatures and takes keys only from files holding the pinned key
+  shell: |
+    repos=$(rpm -qlp "{{ yum_repo_rpm_dir }}/{{ item.url | basename }}" | grep '^/etc/yum.repos.d/.*\.repo$')
+    [ -n "$repos" ] || { echo "{{ item.url | basename }} adds no repository" >&2; exit 1; }
+    keys=$(cat $repos | awk '
+      function chk() {if (s && e && !g) bad = 1; if (s && e) printf "%s", k}
+      /^[ \t]*\[/ {chk(); s = 1; e = 1; g = 0; k = ""; c = 0; next}
+      {sub(/\r$/, "")}
+      /^[ \t]*(#|;|$)/ {next}
+      !index($0, "=") {if (c && /^[ \t]/) k = k " " $0; next}
+      {o = tolower(substr($0, 1, index($0, "=") - 1)); gsub(/[ \t]/, "", o); v = substr($0, index($0, "=") + 1); b = tolower(v); gsub(/[ \t]/, "", b); c = 0}
+      o == "enabled" {e = (b ~ /^(1|yes|true|on)$/)}
+      o == "gpgcheck" {g = (b ~ /^(1|yes|true|on)$/)}
+      o == "gpgkey" {k = k " " v; c = 1}
+      END {chk(); exit bad || !s}') \
+      || { echo "$repos: every enabled repository must set gpgcheck=1" >&2; exit 1; }
+    for k in $(echo "$keys" | tr ',' ' '); do
+      case "$k" in file:///*) ;; *) echo "$repos: gpgkey $k is not a local file" >&2; exit 1;; esac
+      [ "$(gpg --batch --with-colons --fixed-list-mode --with-fingerprint "${k#file://}" | awk -F: '$1 == "pub" {p = 1; next} p && $1 == "fpr" {print $10} {p = 0}')" = "{{ item.fingerprint }}" ] \
+        || { echo "${k#file://} does not hold exactly the key {{ item.fingerprint }}" >&2; exit 1; }
+    done
+  with_items: "{{ yum_repo_rpms }}"
+  changed_when: false
+  check_mode: no
 
 - name: Install os packages
   yum: name={{item}} state=present
@@ -11,7 +81,7 @@
     - wget
     - curl
     - unzip
-    - libselinux-python 
+    - libselinux-python
     - python-setuptools
     - mesos-{{mesos_version}}
-    
+
