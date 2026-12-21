@@ -10,3 +10,16 @@ mesosphere_releases:
   '6': 'mesosphere-el-repo-6-3.noarch.rpm'
   '7': 'mesosphere-el-repo-7-1.noarch.rpm'
 
+# Full fingerprints of the EPEL signing keys per OS version
+epel_key_fingerprints:
+  '6': '8C3BE96AF2309184DA5C0DAE3B49DF2A0608B895'
+  '7': '91E97D7C4A5E96F17F3E888F6A2FAEA2352C64E5'
+
+# Repository RPMs in install order, each with the pinned key that must sign it
+yum_repo_rpms:
+  - url: "{{ mesosphere_yum_repo }}"
+    fingerprint: "{{ mesosphere_yum_key_fingerprint }}"
+  - url: "{{ epel_repo }}"
+    fingerprint: "{{ epel_key_fingerprint }}"
+# Root-only directory for the downloaded keys and repository RPMs
+yum_repo_rpm_dir: /var/cache/ansible-mesos

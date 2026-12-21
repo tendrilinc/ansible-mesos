@@ -12,6 +12,9 @@ mesosphere_apt_keyring: "/usr/share/keyrings/mesosphere-archive-keyring.gpg"
 # RedHat: EPEL and Mesosphere yum repositories URL
 epel_repo: "https://dl.fedoraproject.org/pub/epel/{{ os_version_major }}/{{ ansible_architecture }}/{{ epel_releases[os_version_major] }}"
 mesosphere_yum_repo: "https://repos.mesosphere.com/el/{{ os_version_major }}/noarch/RPMS/{{ mesosphere_releases[os_version_major] }}"
+# Full fingerprints of the keys that must sign the repository RPMs above; the play fails before installing them unless the downloaded keys match
+mesosphere_yum_key_fingerprint: "81026D0004C44CF7EF55ADF8DF7D54CBE56151BF"
+epel_key_fingerprint: "{{ epel_key_fingerprints[os_version_major] }}"
 
 # conf file settings
 mesos_cluster_name: "mesos_cluster"
@@ -35,6 +38,23 @@ mesos_zookeeper_allow_unauthenticated: false
 mesos_zookeeper_url_file: "/etc/mesos-zk"
 mesos_owner: root
 mesos_group: root
+
+# Mesos authentication and authorization; keep the secrets in Ansible Vault.
+# Masters accept only frameworks and agents that authenticate, and enforce ACLs that deny by default.
+# Credentials frameworks register with, e.g. [{principal: marathon, secret: "..."}]
+mesos_framework_credentials: []
+# Credential agents authenticate to masters with: {principal: agent, secret: "..."}
+mesos_slave_credential: {}
+# Unix users frameworks may run tasks as. Adding root lets every framework run commands as root on agents.
+mesos_run_as_users: ["nobody"]
+# ACLs to enforce instead of the default ones (templates/mesos-acls.j2), in Mesos ACL JSON form
+mesos_acls: {}
+# Set to true only to knowingly run Mesos without authentication or ACLs: anyone who reaches the master can run tasks as root on agents
+mesos_allow_unauthenticated: false
+# Owner-only files Mesos reads the credentials and ACLs from
+mesos_credentials_file: "/etc/mesos-credentials"
+mesos_slave_credential_file: "/etc/mesos-credential"
+mesos_acls_file: "/etc/mesos-acls"
 
 # Containerizer
 mesos_containerizers: "mesos"
